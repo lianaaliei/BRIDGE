@@ -201,3 +201,207 @@ h3{font-size:16px;margin:0 0 4px}
 .notice:empty{display:none}
 .notice.warn{color:var(--amber);background:var(--amber-bg);padding:8px 12px;border-radius:12px}
 .spin{width:14px;height:14px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--indigo);animation:spin .8s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.prog{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--muted);padding:10px 0;min-height:24px}
+.x-list{display:flex;flex-direction:column;gap:12px}
+.x-url{flex:1 1 100%;font-size:13px}
+.x-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.x-h{display:flex;align-items:baseline;gap:8px;margin:18px 0 10px}
+.post .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:4px}
+.post .actions .primary{min-height:40px;padding:0 14px;font-size:14px}
+.post .actions .ghost{min-height:40px;padding:0 12px;font-size:14px}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){.sheet,.scrim{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="#map" data-go="map" aria-label="BRIDGE home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#4F46E5"/><path d="M5 22c4-9 18-9 22 0" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M5 22h22M10 22v-4.5M16 22v-6.5M22 22v-4.5" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
+      BRIDGE
+    </a>
+    <nav class="tabs" aria-label="Sections">
+      <button class="tab" data-go="map">Map</button>
+      <button class="tab" data-go="explore">Explore</button>
+      <button class="tab" data-go="calendar">Calendar</button>
+      <button class="tab" data-go="latest">Latest</button>
+      <button class="tab" data-go="saved">My list<span class="n" id="savedN" hidden>0</span></button>
+      <button class="tab" data-go="about">About</button>
+    </nav>
+    <button class="iconbtn" id="themeBtn" aria-label="Toggle dark mode" title="Toggle dark mode">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    </button>
+    <button class="primary" data-go="explore">Find opportunities</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- MAP -->
+  <section class="view" id="view-map" aria-labelledby="mapTitle">
+    <h1 id="mapTitle">World Opportunity Map</h1>
+    <p class="sub" id="mapSub">Free and low-cost scholarships, competitions, olympiads, courses and research programs for students everywhere.</p>
+    <p class="notice" id="mapNote" role="status"></p>
+    <button class="global" id="globalCard">
+      <span class="g-ico" aria-hidden="true">🌐</span>
+      <span><b>Worldwide &amp; Online</b><span class="small" id="globalTxt">Open to students anywhere</span></span>
+      <span class="go">View →</span>
+    </button>
+    <div class="mapbox" id="mapbox" aria-label="World map of opportunities. Use the country labels or the Explore tab to browse.">
+      <svg id="map" viewBox="0 0 1000 440" role="img" aria-label="World map; countries with opportunities are blue"><g id="mapg"></g></svg>
+      <div class="labels" id="labels"></div>
+      <div class="x-tip" id="mapTip" hidden aria-hidden="true"></div>
+      <div class="zoom">
+        <button id="zin" aria-label="Zoom in">+</button>
+        <button id="zout" aria-label="Zoom out">−</button>
+        <button id="zreset" aria-label="Reset map" style="font-size:15px">⟲</button>
+      </div>
+      <div class="legend"><span><i style="background:linear-gradient(90deg,color-mix(in srgb,var(--hi) 38%,var(--land)),var(--hi))"></i>Live listings</span><span><i style="background:var(--hi-soft)"></i>EU programs</span></div>
+    </div>
+    <p class="hint">Tap any country to load its listings<span class="chip" id="cntChip" role="status" hidden><span class="spin" aria-hidden="true"></span><span id="cntTxt">Loading counts…</span></span></p>
+    <div class="pills" id="mapPills"></div>
+
+    <section class="strip" id="strip" hidden aria-labelledby="stripTitle">
+      <div class="strip-head">
+        <h2 id="stripTitle">New today</h2>
+        <span class="small" id="stripMeta"></span>
+        <button class="ghost" data-go="latest" style="margin-left:auto">See all latest</button>
+      </div>
+      <div class="strip-row" id="stripRow"></div>
+      <p class="small" style="margin:4px 0 0">Latest listings from Opportunities For Youth. Third-party listings — verify on the official site before applying.</p>
+    </section>
+  </section>
+
+  <!-- EXPLORE -->
+  <section class="view" id="view-explore" aria-labelledby="exTitle">
+    <h1 id="exTitle">Explore opportunities</h1>
+    <p class="sub">Search every live listing as you type, filter by type and region, or pick a country to load all of its listings. Verified picks show first.</p>
+    <p class="notice" id="exNote" role="status"></p>
+    <div class="pills left" id="exPills"></div>
+    <div class="filters">
+      <label class="wide">Search<input class="field" id="fq" type="search" placeholder="Keyword, field, university…" autocomplete="off" /></label>
+      <label>Country<select class="field" id="fcountry"></select></label>
+      <label>Region<select class="field" id="fregion"></select></label>
+      <label>Level<select class="field" id="flevel">
+        <option value="">Any level</option><option>High school</option><option>Undergraduate</option><option>Masters</option><option>PhD</option><option value="Any">Open to any level</option>
+      </select></label>
+      <label>Your age<input class="field" id="fage" type="number" min="8" max="99" inputmode="numeric" placeholder="e.g. 17" /></label>
+      <label>Cost<select class="field" id="fcost">
+        <option value="">Any cost</option><option>Free</option><option>Fully funded</option><option>Partial</option><option>Low cost</option>
+      </select></label>
+      <label>Status<select class="field" id="fstatus">
+        <option value="">Any status</option><option value="open">Open now</option><option value="soon">Opening soon</option><option value="rolling">Rolling</option>
+      </select></label>
+    </div>
+    <div class="bar">
+      <span class="count" id="exCount"></span>
+      <label class="small" for="fshow">Show</label>
+      <select class="field" id="fshow" style="width:auto"><option value="all">Verified + live</option><option value="verified">Verified picks only</option><option value="live">Live listings only</option></select>
+      <label class="small" for="fsort">Sort by</label>
+      <select class="field" id="fsort" style="width:auto"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="title">Title A–Z</option><option value="relevance">Best match</option></select>
+      <button class="ghost" id="fclear" type="button">Clear filters</button>
+    </div>
+    <section id="exVerBlock" aria-labelledby="exVerTitle">
+      <h2 class="x-h" id="exVerTitle">Verified picks <span class="small" id="exVerN"></span></h2>
+      <p class="small" style="margin:-4px 0 12px">Level, age, cost and status filters apply to verified picks. Statuses are estimated from the usual yearly cycle — check the official site.</p>
+      <div class="grid" id="exList"></div>
+    </section>
+    <section id="exLiveBlock" aria-labelledby="exLiveTitle">
+      <h2 class="x-h" id="exLiveTitle">Live listings <span class="small" id="exLiveN"></span></h2>
+      <p class="small" style="margin:-4px 0 12px">Live listings from Opportunities For Youth — verify on the official site before applying.</p>
+      <div class="grid" id="exLive"></div>
+      <div class="prog" id="exProg" aria-live="polite"></div>
+    </section>
+  </section>
+
+  <!-- CALENDAR -->
+  <section class="view" id="view-calendar" aria-labelledby="calTitle">
+    <h1 id="calTitle">Deadline calendar</h1>
+    <p class="sub" id="calSub"></p>
+    <div class="cal" id="cal"></div>
+  </section>
+
+  <!-- LATEST -->
+  <section class="view" id="view-latest" aria-labelledby="latTitle">
+    <h1 id="latTitle">Latest</h1>
+    <div class="src">
+      <b>Latest listings from Opportunities For Youth</b>
+      Third-party listings — verify on the official site before applying.
+      <div class="small" id="latUpdated" style="margin-top:4px"></div>
+    </div>
+    <p class="notice" id="latNote" role="status"></p>
+    <div class="pills left" id="latPills" style="margin-bottom:10px"></div>
+    <div class="pills left" id="latRegions" style="margin-bottom:14px"></div>
+    <div class="grid" id="latList"></div>
+    <div class="prog"><button class="ghost" id="latMore" type="button" hidden>Show more</button></div>
+    <p class="empty" id="latEmpty" hidden>Latest listings are not available right now. The verified list in Explore works offline.</p>
+  </section>
+
+  <!-- SAVED -->
+  <section class="view" id="view-saved" aria-labelledby="svTitle">
+    <h1 id="svTitle">My list</h1>
+    <p class="sub">Tap the star on any opportunity to keep it here.</p>
+    <div class="grid" id="svList"></div>
+    <p class="empty" id="svEmpty">Nothing saved yet. Star opportunities in Explore or on the map.</p>
+  </section>
+
+  <!-- ABOUT -->
+  <section class="view" id="view-about" aria-labelledby="abTitle">
+    <h1 id="abTitle">About BRIDGE</h1>
+    <p class="sub">BRIDGE finds and organizes free and low-cost educational opportunities for school and university students worldwide, so cost and geography stop being the barrier.</p>
+    <div class="about">
+      <div class="card">
+        <h3>Categories</h3>
+        <dl>
+          <dt>Scholarships</dt><dd>Funding for a degree: tuition, living costs, travel.</dd>
+          <dt>Competitions</dt><dd>Essay, science and innovation contests, often with prizes.</dd>
+          <dt>Olympiads</dt><dd>International science olympiads; you qualify through your national team.</dd>
+          <dt>Free courses</dt><dd>University-level courses you can take at no cost.</dd>
+          <dt>Research</dt><dd>Summer research and internships at labs and universities.</dd>
+          <dt>Online</dt><dd>Paid or prize programs you join from home.</dd>
+          <dt>Resources</dt><dd>Free textbooks, papers, books and simulations.</dd>
+        </dl>
+      </div>
+      <div class="card">
+        <h3>Tips</h3>
+        <ul>
+          <li><b>Start early.</b> Many programs close 6–10 months before they begin.</li>
+          <li><b>Prepare documents.</b> Passport, transcripts, language test scores, a CV and recommendation letters take weeks.</li>
+          <li><b>Beware of scams.</b> Real scholarships never ask for application fees to be wired to individuals.</li>
+          <li><b>Read the official page.</b> Rules and dates change every round.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>How data stays fresh</h3>
+        <ul>
+          <li>Statuses and the calendar are recalculated from today's date every time the app opens and every hour.</li>
+          <li>The newest 500 listings load live every time the app opens, when you come back to it, and every hour; the map counts them by country.</li>
+          <li>Tapping a country loads every listing that mentions it, page by page.</li>
+          <li>Descriptions and country facts load live when you open an opportunity.</li>
+          <li>The verified picks are built in, and the last live copy is kept, so the app still works offline.</li>
+        </ul>
+        <p class="small" style="margin-top:8px" id="aboutCount"></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot"><div class="wrap">BRIDGE · Verified picks checked Dec 2026 · Live listings from Opportunities For Youth — verify on the official site before applying.</div></footer>
+
+<div class="scrim" id="scrim"></div>
+<aside class="sheet" id="sheet" role="dialog" aria-modal="false" aria-labelledby="sheetTitle" aria-hidden="true">
+  <span class="grab" aria-hidden="true"></span>
+  <div class="sheet-top">
+    <button class="iconbtn" id="sheetBack" aria-label="Back" hidden>←</button>
+    <div class="sheet-title" id="sheetTitle"></div>
+    <button class="iconbtn" id="sheetClose" aria-label="Close">✕</button>
+  </div>
+  <div class="sheet-body" id="sheetBody"></div>
+</aside>
+
+<script type="application/json" id="opp-data">[
+  {
+    "id": "chevening",
+    "name": "Chevening Scholarships",
+    "category": "scholarship",
+    "country_code": "GB",
