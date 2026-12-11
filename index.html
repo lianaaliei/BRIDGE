@@ -1628,3 +1628,220 @@ function postStatus(p) {
   return { kind: "open", label: "Deadline: " + ds };
 }
 
+/* ---------- live listings: API ---------- */
+var API = "https://opportunitiesforyouth.org/wp-json/wp/v2/posts";
+var FIELDS = "&categories_exclude=4&_fields=id,date,link,title,excerpt,categories";
+function cleanPosts(arr) {
+  return (Array.isArray(arr) ? arr : []).map(function (p) {
+    var title = textOf(p.title && p.title.rendered);
+    var ex = textOf(p.excerpt && p.excerpt.rendered).replace(/\s*\[(…|\.\.\.)\]\s*$/, "").replace(/\s*(Read more|Continue reading)\b.*$/i, "");
+    var text = title + " . " + ex, cc = detect(text);
+    return { id: "p" + p.id, date: p.date, link: safeLink(p.link), title: title, ex: trim(ex, 160), cats: (p.categories || []).map(Number), cc: cc, ww: !cc.length || WW_RE.test(text), dl: parseDeadline(text) };
+  }).filter(function (p) { return p.title && p.link; });
+}
+function validPost(p) {
+  if (!p || typeof p !== "object") return false;
+  p.link = safeLink(p.link); p.cats = Array.isArray(p.cats) ? p.cats : []; p.cc = Array.isArray(p.cc) ? p.cc : [];
+  return !!(p.link && typeof p.title === "string");
+}
+/* once the API is unreachable (network error, not an HTTP status), stop sending requests for 5 minutes */
+var API_DOWN = 0;
+function apiDown() { return API_DOWN && Date.now() - API_DOWN < 300000; }
+function markDown(e) { if (e && e.name !== "AbortError" && !e.status) API_DOWN = Date.now(); }
+function apiGet(qs) {
+  if (apiDown()) return Promise.reject(new Error("offline"));
+  var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+  var t = setTimeout(function () { if (ctl) ctl.abort(); }, 20000);
+  return fetch(API + "?" + qs + FIELDS, ctl ? { signal: ctl.signal } : {}).then(function (r) {
+    if (!r.ok) { clearTimeout(t); var e = new Error("HTTP " + r.status); e.status = r.status; throw e; }
+    var tot = parseInt(r.headers.get("X-WP-Total"), 10), pgs = parseInt(r.headers.get("X-WP-TotalPages"), 10);
+    return r.json().then(function (a) { clearTimeout(t); API_DOWN = 0; return { posts: cleanPosts(a), total: isNaN(tot) ? null : tot, pages: isNaN(pgs) ? null : pgs }; });
+  }, function (e) { clearTimeout(t); throw e; });
+}
+/* paged queries, cached for the session */
+var QC = {};
+function getQuery(o) {
+  var parts = ["per_page=" + (o.per || 30)];
+  if (o.search) parts.push("search=" + encodeURIComponent(o.search));
+  var cats = [o.cat, o.region].filter(Boolean);
+  if (cats.length === 1) parts.push("categories=" + cats[0]);
+  if (cats.length === 2) parts.push("categories%5Bterms%5D=" + cats.join("%2C") + "&categories%5Boperator%5D=AND");
+  if (o.order === "oldest") parts.push("order=asc");
+  if (o.order === "title") parts.push("orderby=title&order=asc");
+  if (o.order === "relevance" && o.search) parts.push("orderby=relevance");
+  var key = parts.join("&");
+  return QC[key] || (QC[key] = { key: key, byPage: {}, posts: [], total: null, pages: null, next: 1, loaded: 0, retry: [], busy: null, err: null, done: false });
+}
+function rebuild(q) {
+  var seen = {}, out = [];
+  Object.keys(q.byPage).map(Number).sort(function (a, b) { return a - b; }).forEach(function (pg) {
+    q.byPage[pg].forEach(function (p) { if (!seen[p.id]) { seen[p.id] = 1; out.push(p); } });
+  });
+  q.posts = out;
+}
+function fetchPage(q, pg) {
+  return apiGet(q.key + "&page=" + pg).then(function (r) {
+    if (r.total != null) q.total = r.total;
+    if (r.pages != null) q.pages = r.pages;
+    q.byPage[pg] = r.posts; q.loaded++; rebuild(q);
+  });
+}
+function loadPages(q, n, prog) {
+  if (q.busy) return q.busy;
+  if (q.done && !q.retry.length) return Promise.resolve(q);
+  q.err = null;
+  var count = 0;
+  var first = q.pages == null ? fetchPage(q, 1).then(function () { q.next = 2; count = 1; if (prog) prog(); }) : Promise.resolve();
+  q.busy = first.then(function () {
+    var list = q.retry.splice(0, n);
+    while (list.length + count < n && q.next <= q.pages) list.push(q.next++);
+    return Promise.all(list.map(function (pg) {
+      return fetchPage(q, pg).then(function () { if (prog) prog(); }, function (e) { q.retry.push(pg); q.err = e; });
+    }));
+  }).catch(function (e) { q.err = e; }).then(function () {
+    q.busy = null;
+    q.done = q.pages != null && q.next > q.pages && !q.retry.length;
+    return q;
+  });
+  if (prog) prog();
+  return q.busy;
+}
+function renderProg(host, q, more) {
+  host.textContent = "";
+  if (q.busy) {
+    host.setAttribute("aria-busy", "true");
+    host.appendChild(el("span", { class: "spin", "aria-hidden": "true" }));
+    host.appendChild(el("span", { text: q.pages ? "Loading " + Math.min(q.loaded + 1, q.pages) + " of " + q.pages + "…" : "Loading…" }));
+    return;
+  }
+  host.removeAttribute("aria-busy");
+  if (q.err) {
+    host.appendChild(el("span", { text: q.posts.length ? "Some pages didn't load." : "Live listings unavailable." }));
+    host.appendChild(el("button", { class: "ghost", type: "button", text: "Try again", onclick: more }));
+  } else if (!q.done && q.total != null) {
+    host.appendChild(el("span", { text: "Showing " + q.posts.length.toLocaleString("en") + " of " + q.total.toLocaleString("en") }));
+    host.appendChild(el("button", { class: "ghost", type: "button", text: "Load more", onclick: more }));
+  } else if (q.done && q.posts.length) {
+    host.appendChild(el("span", { text: "All " + q.posts.length.toLocaleString("en") + " loaded." }));
+  }
+}
+
+/* ---------- live listings: newest 500 ---------- */
+var LIVE = { posts: [], t: 0, state: "idle" };
+safe("live cache", function () {
+  var c = store("bridge_live_v2");
+  if (c && Array.isArray(c.posts)) { LIVE.posts = c.posts.filter(validPost); LIVE.t = c.t || 0; }
+});
+function loadLive(force) {
+  if (LIVE.state === "loading") return;
+  if (!force && LIVE.state === "ok" && Date.now() - LIVE.t < 120000) return;
+  LIVE.state = "loading"; safe("notes", renderNotes);
+  /* each of the 5 pages is retried once after a short pause if it fails */
+  function page(n) {
+    var qs = "per_page=100&page=" + n;
+    return apiGet(qs).catch(function (e0) {
+      /* a connection error (blocked or offline) won't change on retry; retry HTTP errors and timeouts */
+      markDown(e0);
+      if (apiDown()) throw new Error("offline");
+      return new Promise(function (res) { setTimeout(res, 900 + n * 300); }).then(function () {
+        return apiGet(qs).catch(function (e) { markDown(e); throw e; });
+      });
+    }).then(function (r) { return r.posts; }, function () { return null; });
+  }
+  /* page 1 first: if the API can't be reached at all, pages 2-5 are never sent */
+  page(1).then(function (first) {
+    if (first === null && apiDown()) return [null, null, null, null, null];
+    return Promise.all([2, 3, 4, 5].map(page)).then(function (rest) { return [first].concat(rest); });
+  }).then(function (res) {
+    var seen = {}, all = [];
+    LIVE.failed = res.filter(function (a) { return a === null; }).length;
+    res.forEach(function (a) { (a || []).forEach(function (p) { if (!seen[p.id]) { seen[p.id] = 1; all.push(p); } }); });
+    if (!all.length) throw new Error("empty");
+    all.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+    LIVE.posts = all; LIVE.t = Date.now(); LIVE.state = "ok";
+    store("bridge_live_v2", { t: LIVE.t, posts: all });
+  }).catch(function () {
+    LIVE.state = LIVE.posts.length ? "cache" : "fail";
+  }).then(function () {
+    renderAllLive();
+    if (!LIVE.exploreRan) { LIVE.exploreRan = true; safe("explore init", runExplore); }
+    safe("totals", function () { ensureTotals(mapCat); });
+  });
+}
+function renderNotes() {
+  ["#mapNote", "#exNote", "#latNote"].forEach(function (s) {
+    var n = $(s); if (!n) return;
+    n.textContent = ""; n.className = "notice";
+    if (LIVE.state === "loading") {
+      n.appendChild(el("span", { class: "spin", "aria-hidden": "true" }));
+      n.appendChild(el("span", { text: LIVE.posts.length ? "Updating live listings…" : "Loading live listings…" }));
+    } else if (LIVE.state === "cache" || LIVE.state === "fail") {
+      n.className = "notice warn";
+      n.textContent = "Live listings unavailable — showing saved data." + (LIVE.state === "fail" ? " Verified picks only." : " Saved " + fmtTime(LIVE.t) + ".");
+    } else if (LIVE.state === "ok") {
+      n.textContent = "Live · newest " + LIVE.posts.length + " listings · updated " + fmtTime(LIVE.t) + (LIVE.failed ? " · " + LIVE.failed + " of 5 pages didn't load" : "");
+    }
+  });
+}
+function renderAllLive() {
+  safe("notes", renderNotes);
+  safe("map", paintMap);
+  safe("strip", renderStrip);
+  safe("latest", renderLatest);
+  safe("explore", function () { if ($("#fcountry").value === "GLOBAL") runExplore(); });
+  safe("sheet", function () { if (sheet.classList.contains("on") && sheetMode === openGlobal && !backTo) openGlobal(); });
+}
+
+/* ---------- live listing card ---------- */
+function postCard(p) {
+  var rel = relDay(p.date), st = postStatus(p), cats = p.cats || [], cc = p.cc || [];
+  var chips = el("div", { class: "chips" });
+  cats.forEach(function (c) { if (CAT[c]) chips.appendChild(el("span", { class: "chip cat", text: CAT[c] })); });
+  var where = cc.length ? cc.slice(0, 4).map(function (c) { return flag(c) + " " + nameFor(c); }).join(" · ") + (cc.length > 4 ? " +" + (cc.length - 4) : "") : p.ww ? "🌐 Worldwide & Online" : "";
+  return el("article", { class: "post" }, [
+    el("div", { class: "x-head" }, [el("span", { class: "when" + (rel === "today" ? " today" : ""), text: rel === "today" ? "New today" : rel }), starBtn(p)]),
+    el("h3", { text: p.title }),
+    where ? el("div", { class: "where", text: where }) : null,
+    chips.childNodes.length ? chips : null,
+    st ? el("span", { class: "status st-" + st.kind, text: st.label }) : null,
+    p.ex ? el("p", { text: p.ex }) : null,
+    el("div", { class: "actions" }, [extLink(p.link, "Read & apply ↗", "primary")].concat(copyTools(p.link)))
+  ]);
+}
+function costLabel(o) { return o.cost ? o.cost.replace(/\s*\(.*\)/, "") : "Cost varies"; }
+function ageText(o) {
+  if (o.age_min == null && o.age_max == null) return "Any age";
+  if (o.age_min == null) return "Up to " + o.age_max;
+  if (o.age_max == null) return o.age_min + "+";
+  return o.age_min + "–" + o.age_max;
+}
+
+/* ---------- map ---------- */
+var mapCat = "";
+var svg = $("#map"), g = $("#mapg"), box = $("#mapbox"), labelsBox = $("#labels");
+var SVGNS = "http://www.w3.org/2000/svg";
+var paths = {}, centers = {};
+function centerOf(d) {
+  var best = null, bestA = -1;
+  d.split("M").forEach(function (sp) {
+    var nums = sp.match(/-?[\d.]+/g); if (!nums || nums.length < 4) return;
+    var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (var i = 0; i + 1 < nums.length; i += 2) { var x = +nums[i], y = +nums[i + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    var a = (x1 - x0) * (y1 - y0); if (a > bestA) { bestA = a; best = [(x0 + x1) / 2, (y0 + y1) / 2]; }
+  });
+  return best || [0, 0];
+}
+safe("map build", function () {
+  WORLD.forEach(function (w) {
+    var iso = w[0], n = document.createElementNS(SVGNS, "path");
+    n.setAttribute("d", w[2]); n.setAttribute("class", "c");
+    n.setAttribute("data-iso", iso); paths[iso] = n; centers[iso] = centerOf(w[2]);
+    var t = document.createElementNS(SVGNS, "title"); t.textContent = w[1]; n.appendChild(t);
+    g.appendChild(n);
+  });
+});
+var CENTER_FIX = { US: [228, 142], CA: [222, 89], SE: [542, 80], CN: [786, 153], GB: [494, 104], NO: [520, 78], RU: [700, 75], FR: [503, 122], CL: [290, 330] };
+Object.keys(CENTER_FIX).forEach(function (k) { if (centers[k]) centers[k] = CENTER_FIX[k]; });
+/* too small for the world shapes: label points only */
+if (!centers.HK) centers.HK = [817, 188];
+if (!centers.SG) centers.SG = [788, 245];
