@@ -2035,3 +2035,207 @@ box.addEventListener("pointerdown", function (e) {
   }
 });
 box.addEventListener("pointermove", function (e) {
+  if (!ptrs[e.pointerId] || !gesture) return;
+  ptrs[e.pointerId] = [e.clientX, e.clientY];
+  if (gesture.type === "pan") {
+    var dx = e.clientX - gesture.sx, dy = e.clientY - gesture.sy;
+    if (!gesture.moved && Math.hypot(dx, dy) >= 6) { gesture.moved = true; box.classList.add("drag"); try { box.setPointerCapture(e.pointerId); } catch (x) {} }
+    if (gesture.moved) { view.x = gesture.vx + dx / geo.s; view.y = gesture.vy + dy / geo.s; apply(); }
+  } else {
+    var ids = Object.keys(ptrs); if (ids.length < 2) return;
+    var a = ptrs[ids[0]], b = ptrs[ids[1]], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    var k2 = Math.max(1, Math.min(12, gesture.k * d / gesture.d)), m = gesture.mid;
+    view.k = k2; view.x = m[0] - (m[0] - gesture.vx) * k2 / gesture.k; view.y = m[1] - (m[1] - gesture.vy) * k2 / gesture.k; apply();
+  }
+});
+function endPtr(e) {
+  if (!ptrs[e.pointerId]) return;
+  delete ptrs[e.pointerId]; box.classList.remove("drag");
+  if (gesture && gesture.type === "pan" && !gesture.moved && e.type === "pointerup") {
+    safe("map tap", function () {
+      var t = gesture.target, node = t && t.closest ? t.closest("path[data-iso]") : null;
+      if (!node) { var hit = document.elementFromPoint(e.clientX, e.clientY); node = hit && hit.closest ? hit.closest("path[data-iso]") : null; }
+      if (node) { var iso = node.getAttribute("data-iso"); showTip(iso); openCountry(iso); }
+    });
+  }
+  var ids = Object.keys(ptrs);
+  if (ids.length === 1) { var p = ptrs[ids[0]]; gesture = { type: "pan", sx: p[0], sy: p[1], vx: view.x, vy: view.y, moved: true }; }
+  else if (!ids.length) gesture = null;
+}
+window.addEventListener("pointerup", endPtr); window.addEventListener("pointercancel", endPtr);
+box.addEventListener("pointerover", function (e) {
+  if (e.pointerType === "touch" || !e.target.closest) return;
+  var p = e.target.closest("path[data-iso]"), l = e.target.closest(".lab");
+  hoverCC = p ? p.getAttribute("data-iso") : l ? l.getAttribute("data-cc") : null;
+  showTip(hoverCC || selected);
+});
+box.addEventListener("pointerleave", function () { hoverCC = null; showTip(selected); });
+box.addEventListener("wheel", function (e) { e.preventDefault(); var p = toLocal(e.clientX, e.clientY); zoomAt(p[0], p[1], e.deltaY < 0 ? 1.2 : 1 / 1.2); }, { passive: false });
+function zoomCenter(f) { zoomAt((geo.w / 2 - geo.ox) / geo.s, (geo.h / 2 - geo.oy) / geo.s, f); }
+$("#zin").onclick = function () { zoomCenter(1.5); };
+$("#zout").onclick = function () { zoomCenter(1 / 1.5); };
+$("#zreset").onclick = resetView;
+var rsT; window.addEventListener("resize", function () { clearTimeout(rsT); rsT = setTimeout(function () { measure(); apply(); }, 120); });
+
+function pills(host, list, allLabel, get, set) {
+  host.textContent = "";
+  [["", allLabel]].concat(list).forEach(function (c) {
+    host.appendChild(el("button", { class: "pf", type: "button", "aria-pressed": String(get() === c[0]), text: c[1], onclick: function () { safe("pill", function () { set(c[0]); }); pills(host, list, allLabel, get, set); } }));
+  });
+}
+safe("map pills", function () {
+  pills($("#mapPills"), TYPES, "All", function () { return mapCat; }, function (v) {
+    mapCat = v; paintMap();
+    if (LIVE.state !== "loading") safe("totals", function () { ensureTotals(mapCat); });
+    if (sheet.classList.contains("on") && sheetMode && !backTo) sheetMode();
+  });
+});
+
+/* ---------- cards ---------- */
+function officialBtn(o) { return el("a", { class: "primary", href: o.official_url, target: "_blank", rel: "noopener", text: "Official site ↗" }); }
+function card(o) {
+  var dl = el("dl", { class: "facts" });
+  [["Level", o.level], ["Age", ageText(o)], ["Field", o.field], ["Covers", o.covers], ["Who", o.eligibility], ["Dates", o.deadline_note]].forEach(function (f) {
+    if (!f[1]) return; dl.appendChild(el("dt", { text: f[0] })); dl.appendChild(el("dd", { text: f[1] }));
+  });
+  return el("article", { class: "card" }, [
+    el("div", { class: "head" }, [el("h3", { text: o.name }), starBtn(o)]),
+    el("div", { class: "where", text: flag(o.country_code) + " " + placeName(o) + (o.city ? " · " + o.city : "") }),
+    el("div", { class: "chips" }, [el("span", { class: "badge-v", text: "Verified" }), el("span", { class: "chip cat", text: CATNAME[o.category] || o.category }), el("span", { class: "chip cost", text: costLabel(o) })]),
+    statusEl(o),
+    el("div", { class: "est", text: "Estimated from the usual yearly cycle — check the official site" }),
+    dl,
+    el("div", { class: "actions" }, [officialBtn(o), el("button", { class: "ghost x-det", type: "button", text: "Details", onclick: function () { openDetail(o); } })].concat(copyTools(o.official_url)))
+  ]);
+}
+
+/* ---------- sheet (side panel / bottom sheet) ---------- */
+var sheet = $("#sheet"), sheetBody = $("#sheetBody"), scrim = $("#scrim"), selected = null, backTo = null, sheetMode = null;
+function openSheet(title) {
+  $("#sheetTitle").textContent = title; sheetBody.textContent = ""; sheetBody.scrollTop = 0;
+  sheet.classList.add("on"); scrim.classList.add("on"); sheet.setAttribute("aria-hidden", "false");
+  document.body.classList.toggle("panel", currentView === "map");
+  setTimeout(function () { measure(); apply(); }, 260);
+}
+function closeSheet() {
+  sheet.classList.remove("on"); scrim.classList.remove("on"); sheet.setAttribute("aria-hidden", "true");
+  document.body.classList.remove("panel"); selected = null; backTo = null; sheetMode = null; paintMap();
+  setTimeout(function () { measure(); apply(); }, 260);
+}
+$("#sheetClose").onclick = closeSheet; scrim.onclick = closeSheet;
+document.addEventListener("keydown", function (e) { if (e.key === "Escape" && sheet.classList.contains("on")) closeSheet(); });
+$("#sheetBack").onclick = function () { if (backTo) backTo(); };
+function row(o) {
+  var back = sheetMode;
+  return el("button", { class: "row", type: "button", onclick: function () { openDetail(o, back); } }, [
+    el("span", { class: "t" }, [el("b", { text: o.name }), el("span", { text: (CATNAME[o.category] || "") + " · " + costLabel(o) + " · " + status(o).label })]),
+    el("span", { class: "badge-v", text: "Verified" }),
+    el("span", { "aria-hidden": "true", text: "›" })
+  ]);
+}
+function countryInfo(cc, host) {
+  if (!cc || cc.length !== 2 || cc === "EU") return;
+  timedFetch("https://restcountries.com/v3.1/alpha/" + cc + "?fields=name,capital,region,flag").then(function (d) {
+    if (Array.isArray(d)) d = d[0];
+    if (!d || !d.name) return;
+    var cap = (d.capital || []).join(", ");
+    host.appendChild(el("div", { class: "info" }, [el("div", { class: "lbl", text: "Country" }),
+      el("div", { text: (d.flag || flag(cc)) + " " + (d.name.common || nameFor(cc)) + (cap ? " · Capital: " + cap : "") + (d.region ? " · " + d.region : "") })]));
+  }).catch(function () {});
+}
+var sheetToken = 0;
+function openCountry(cc) {
+  var tok = ++sheetToken, cat = mapCat;
+  selected = cc; backTo = null; sheetMode = function () { openCountry(cc); };
+  safe("paint", paintMap);
+  openSheet(flag(cc) + " " + nameFor(cc));
+  $("#sheetBack").hidden = true;
+  var ver = sortByDeadline(itemsFor(cc).filter(function (o) { return vMatchType(o, cat); }));
+  var catTxt = cat ? " in " + CAT[cat].toLowerCase() : "";
+  var sum = el("p", { class: "small", style: "margin:0", "aria-live": "polite" }); sheetBody.appendChild(sum);
+  var info = el("div"); sheetBody.appendChild(info); countryInfo(cc, info);
+  if (ver.length) { sheetBody.appendChild(el("div", { class: "sec", text: "Verified picks" })); ver.forEach(function (o) { sheetBody.appendChild(row(o)); }); }
+  sheetBody.appendChild(el("div", { class: "sec", text: "Live listings" }));
+  sheetBody.appendChild(el("p", { class: "small", style: "margin:0", text: NOTE }));
+  var list = el("div", { class: "x-list" }), prog = el("div", { class: "prog", "aria-live": "polite" });
+  sheetBody.appendChild(list); sheetBody.appendChild(prog);
+  sheetBody.appendChild(el("button", { class: "ghost", type: "button", text: "🌐 Also open worldwide & online", onclick: openGlobal }));
+  var q = getQuery({ search: countrySearch(cc), cat: cat, per: 100 });
+  var vtxt = ver.length ? " · " + ver.length + " verified pick" + (ver.length === 1 ? "" : "s") : "";
+  function more() { loadPages(q, 5, draw).then(draw); }
+  function draw() {
+    if (tok !== sheetToken) return;
+    var posts = q.posts;
+    list.textContent = "";
+    if (!posts.length && q.err) {
+      posts = LIVE.posts.filter(function (p) { return p.cc.indexOf(cc) > -1 && liveMatch(p, cat); });
+      list.appendChild(el("p", { class: "notice warn", text: "Live listings unavailable — showing saved data." }));
+      sum.textContent = posts.length + " saved listing" + (posts.length === 1 ? "" : "s") + " mention " + nameFor(cc) + catTxt + vtxt;
+    } else {
+      if (q.total != null) safe("total", function () { noteTotal(cc, cat, q.total); });
+      sum.textContent = (q.total != null ? q.total.toLocaleString("en") + " live listing" + (q.total === 1 ? "" : "s") + " mention " + nameFor(cc) + catTxt : "Loading live listings for " + nameFor(cc) + catTxt + "…") + vtxt;
+    }
+    posts.forEach(function (p) { list.appendChild(postCard(p)); });
+    if (!posts.length && q.done) list.appendChild(el("p", { class: "empty", text: "No live listings mention " + nameFor(cc) + catTxt + " right now." }));
+    renderProg(prog, q, more);
+  }
+  draw();
+  if (!q.loaded || q.err || q.retry.length) more();
+}
+function openGlobal() {
+  ++sheetToken;
+  selected = null; backTo = null; sheetMode = openGlobal; safe("paint", paintMap);
+  openSheet("🌐 Worldwide & Online"); $("#sheetBack").hidden = true;
+  var gl = sortByDeadline(GLOBALS.filter(function (o) { return vMatchType(o, mapCat); }));
+  var live = LIVE.posts.filter(function (p) { return p.ww && liveMatch(p, mapCat); });
+  sheetBody.appendChild(el("p", { class: "small", style: "margin:0", text: (LIVE.posts.length ? live.length + " of the newest " + LIVE.posts.length + " live listings are open worldwide, online or name no single country · " : "") + gl.length + " verified picks open to students anywhere." }));
+  if (gl.length) { sheetBody.appendChild(el("div", { class: "sec", text: "Verified picks" })); gl.forEach(function (o) { sheetBody.appendChild(row(o)); }); }
+  sheetBody.appendChild(el("div", { class: "sec", text: "Live listings" }));
+  if (LIVE.state === "cache" || LIVE.state === "fail") sheetBody.appendChild(el("p", { class: "notice warn", text: "Live listings unavailable — showing saved data." }));
+  sheetBody.appendChild(el("p", { class: "small", style: "margin:0", text: NOTE }));
+  var list = el("div", { class: "x-list" }); sheetBody.appendChild(list);
+  live.forEach(function (p) { list.appendChild(postCard(p)); });
+  if (!live.length) list.appendChild(el("p", { class: "empty", text: LIVE.state === "loading" ? "Loading live listings…" : "No live worldwide listings right now." }));
+}
+$("#globalCard").addEventListener("click", function () { safe("worldwide", openGlobal); });
+function openDetail(o, back) {
+  ++sheetToken;
+  backTo = back || null;
+  openSheet(o.name); $("#sheetBack").hidden = !backTo;
+  var c = card(o); c.style.border = "0"; c.style.padding = "0";
+  var det = c.querySelector(".x-det"); if (det) det.parentNode.removeChild(det);
+  sheetBody.appendChild(c);
+  sheetBody.appendChild(el("p", { class: "small", style: "margin:0", text: "Source checked: " + (o.source_checked || "—") }));
+  var wiki = el("div", { class: "info", hidden: "hidden" }); sheetBody.appendChild(wiki);
+  timedFetch("https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(o.name.replace(/ /g, "_"))).then(function (d) {
+    if (!d || d.type !== "standard" || !d.extract) return;
+    wiki.appendChild(el("div", { class: "lbl", text: "About this program · Wikipedia" }));
+    wiki.appendChild(el("div", { text: d.extract }));
+    wiki.hidden = false;
+  }).catch(function () {});
+  var ci = el("div"); sheetBody.appendChild(ci); countryInfo(o.country_code, ci);
+}
+
+/* ---------- explore ---------- */
+var exCat = "";
+function sortByDeadline(list) { return list.slice().sort(function (a, b) { var x = status(a).sort, y = status(b).sort; return x === y ? a.name.localeCompare(b.name) : x - y; }); }
+var qTimer = null, exToken = 0, exQuery = null, exAll = false;
+safe("explore filters", function () {
+  var cs = $("#fcountry");
+  cs.appendChild(el("option", { value: "", text: "All countries" }));
+  cs.appendChild(el("option", { value: "GLOBAL", text: "🌐 Worldwide & Online" }));
+  Object.keys(NAMES).filter(function (cc) { return cc !== "TF"; }).sort(function (a, b) { return NAMES[a].localeCompare(NAMES[b]); }).forEach(function (cc) { cs.appendChild(el("option", { value: cc, text: flag(cc) + " " + NAMES[cc] })); });
+  var rs = $("#fregion");
+  rs.appendChild(el("option", { value: "", text: "All regions" }));
+  REGIONS.forEach(function (r) { rs.appendChild(el("option", { value: r[0], text: r[1] })); });
+  $("#fq").addEventListener("input", function () { clearTimeout(qTimer); qTimer = setTimeout(function () { safe("explore", runExplore); }, 400); });
+  $("#fq").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); clearTimeout(qTimer); safe("explore", runExplore); } });
+  ["#fcountry", "#fregion", "#fshow", "#fsort"].forEach(function (s) { $(s).addEventListener("change", function () { safe("explore", runExplore); }); });
+  ["#flevel", "#fage", "#fcost", "#fstatus"].forEach(function (s) { $(s).addEventListener("input", function () { safe("explore", renderExplore); }); });
+  $("#fclear").addEventListener("click", function () {
+    ["#fq", "#fcountry", "#fregion", "#flevel", "#fage", "#fcost", "#fstatus"].forEach(function (s) { $(s).value = ""; });
+    $("#fshow").value = "all"; $("#fsort").value = "newest"; exCat = ""; drawExPills(); safe("explore", runExplore);
+  });
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(function (en) {
+      if (!en[0].isIntersecting || currentView !== "explore" || !exQuery || exAll) return;
