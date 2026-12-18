@@ -2239,3 +2239,206 @@ safe("explore filters", function () {
   if ("IntersectionObserver" in window) {
     new IntersectionObserver(function (en) {
       if (!en[0].isIntersecting || currentView !== "explore" || !exQuery || exAll) return;
+      if (!exQuery.busy && !exQuery.done && !exQuery.err && exQuery.loaded) exMore();
+    }, { rootMargin: "300px" }).observe($("#exProg"));
+  }
+});
+function drawExPills() { pills($("#exPills"), TYPES, "All types", function () { return exCat; }, function (v) { exCat = v; runExplore(); }); }
+/* verified picks, filtered in the page */
+function renderExplore() {
+  var q = $("#fq").value.trim().toLowerCase(), cc = $("#fcountry").value, region = $("#fregion").value, show = $("#fshow").value, lvl = $("#flevel").value,
+      age = parseInt($("#fage").value, 10), cost = $("#fcost").value, st = $("#fstatus").value;
+  var list = OPPS.filter(function (o) {
+    if (!vMatchType(o, exCat)) return false;
+    if (region && o.country_code !== "GLOBAL") return false;
+    if (cc === "GLOBAL" && o.country_code !== "GLOBAL") return false;
+    if (cc && cc !== "GLOBAL" && !(o.country_code === cc || o.country_code === "GLOBAL" || (o.country_code === "EU" && EU.indexOf(cc) > -1))) return false;
+    if (lvl && o.level !== lvl && !(lvl !== "Any" && o.level === "Any")) return false;
+    if (!isNaN(age) && ((o.age_min != null && age < o.age_min) || (o.age_max != null && age > o.age_max))) return false;
+    if (cost && (o.cost || "").indexOf(cost) !== 0) return false;
+    if (st) { var k = status(o).kind; if (st === "open" && k !== "open" && k !== "closing") return false; if (st === "soon" && k !== "soon") return false; if (st === "rolling" && k !== "rolling") return false; }
+    if (q && [o.name, o.field, o.eligibility, o.covers, o.country_name, o.city, o.level, CATNAME[o.category]].join(" ").toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  });
+  list = $("#fsort").value === "title" ? list.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }) : sortByDeadline(list);
+  var host = $("#exList"); host.textContent = "";
+  $("#exVerBlock").hidden = show === "live" || (!list.length && show !== "verified");
+  $("#exVerN").textContent = list.length ? "· " + list.length : "";
+  if (!list.length) host.appendChild(el("p", { class: "empty", text: "No verified picks match these filters. Try clearing one." }));
+  list.forEach(function (o) { host.appendChild(card(o)); });
+  exCountText();
+}
+function exCountText() {
+  var v = $("#exVerBlock").hidden ? 0 : $("#exList").querySelectorAll(".card").length, show = $("#fshow").value, parts = [];
+  if (v) parts.push(v + " verified");
+  if (show !== "verified") {
+    if (exQuery && exQuery.total != null) parts.push(exQuery.total.toLocaleString("en") + " live");
+    else if (!exQuery && $("#fcountry").value === "GLOBAL") parts.push($("#exLive").querySelectorAll(".post").length + " live");
+  }
+  $("#exCount").textContent = parts.length ? parts.join(" · ") : show === "verified" ? "0 verified" : "Searching…";
+}
+/* live listings, queried from the API */
+function exMore() { var q = exQuery, tok = exToken; if (!q) return; loadPages(q, exAll ? 5 : 1, function () { if (tok === exToken) drawExLive(); }).then(function () { if (tok === exToken) drawExLive(); }); }
+function runExplore() {
+  renderExplore();
+  var tok = ++exToken, show = $("#fshow").value, cc = $("#fcountry").value, q = $("#fq").value.trim(), region = $("#fregion").value, sort = $("#fsort").value;
+  $("#exLiveBlock").hidden = show === "verified";
+  if (show === "verified") { exQuery = null; exCountText(); return; }
+  if (cc === "GLOBAL") {
+    exQuery = null; exAll = false;
+    var ql = q.toLowerCase();
+    var list = LIVE.posts.filter(function (p) {
+      return p.ww && liveMatch(p, exCat) && liveMatch(p, region) && (!ql || (p.title + " " + p.ex).toLowerCase().indexOf(ql) > -1);
+    });
+    if (sort === "title") list = list.slice().sort(function (a, b) { return a.title.localeCompare(b.title); });
+    if (sort === "oldest") list = list.slice().reverse();
+    var host = $("#exLive"); host.textContent = "";
+    list.forEach(function (p) { host.appendChild(postCard(p)); });
+    if (!list.length) host.appendChild(el("p", { class: "empty", text: LIVE.state === "loading" ? "Loading live listings…" : "No worldwide or online listings match." }));
+    $("#exLiveN").textContent = "· " + list.length + " worldwide & online, from the newest " + LIVE.posts.length;
+    $("#exProg").textContent = "";
+    exCountText();
+    return;
+  }
+  exAll = !!cc;
+  exQuery = getQuery({ search: [cc ? countrySearch(cc) : "", q].filter(Boolean).join(" "), cat: exCat, region: region, per: cc ? 100 : 30, order: sort });
+  drawExLive();
+  if (!exQuery.loaded || exQuery.err || exQuery.retry.length) exMore();
+  else if (tok === exToken) drawExLive();
+}
+function drawExLive() {
+  var q = exQuery; if (!q) return;
+  var host = $("#exLive"), posts = q.posts, fb = false;
+  host.textContent = "";
+  if (!posts.length && q.err) {
+    fb = true;
+    var cc = $("#fcountry").value, ql = $("#fq").value.trim().toLowerCase(), region = $("#fregion").value;
+    posts = LIVE.posts.filter(function (p) { return (!cc || p.cc.indexOf(cc) > -1) && liveMatch(p, exCat) && liveMatch(p, region) && (!ql || (p.title + " " + p.ex).toLowerCase().indexOf(ql) > -1); });
+    host.appendChild(el("p", { class: "notice warn", style: "grid-column:1/-1", text: "Live listings unavailable — showing saved data." }));
+  }
+  posts.forEach(function (p) { host.appendChild(postCard(p)); });
+  if (!posts.length && (q.done || fb)) host.appendChild(el("p", { class: "empty", style: "grid-column:1/-1", text: "No live listings match. Try fewer words or another filter." }));
+  $("#exLiveN").textContent = fb ? "· " + posts.length + " saved" : q.total != null ? "· " + q.total.toLocaleString("en") + " found" + (exAll && $("#fcountry").value ? " for " + nameFor($("#fcountry").value) : "") : "";
+  renderProg($("#exProg"), q, exMore);
+  exCountText();
+}
+
+/* ---------- calendar ---------- */
+function renderCalendar() {
+  var host = $("#cal"); host.textContent = "";
+  var start = new Date(now.getFullYear(), now.getMonth(), 1);
+  var end = new Date(start.getFullYear(), start.getMonth() + 12, 1);
+  $("#calSub").textContent = "Estimated deadlines from " + monthYear(start) + " to " + monthYear(new Date(end - 1)) + ", recalculated from today's date. Dashed items open that month. Estimated from the usual yearly cycle — check the official site.";
+  for (var i = 0; i < 12; i++) {
+    var m0 = new Date(start.getFullYear(), start.getMonth() + i, 1), m1 = new Date(m0.getFullYear(), m0.getMonth() + 1, 1);
+    var dls = [], ops = [];
+    OPPS.forEach(function (o) {
+      var s = status(o); if (s.kind === "rolling") return;
+      if (s.deadline >= m0 && s.deadline < m1) dls.push(o);
+      var op = o.open_month != null ? new Date(m0.getFullYear(), o.open_month - 1, 1) : null;
+      if (op && op.getMonth() === m0.getMonth() && o.open_month !== o.deadline_month) ops.push(o);
+    });
+    var ul = el("ul");
+    dls.sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (o) {
+      ul.appendChild(el("li", {}, [el("button", { onclick: function () { openDetail(o); } }, [el("span", { text: flag(o.country_code) }), el("span", { text: o.name }), el("span", { class: "d", text: "closes" })])]));
+    });
+    ops.forEach(function (o) {
+      ul.appendChild(el("li", { class: "open" }, [el("button", { onclick: function () { openDetail(o); } }, [el("span", { text: flag(o.country_code) }), el("span", { text: o.name }), el("span", { class: "d", text: "opens" })])]));
+    });
+    host.appendChild(el("div", { class: "month" + (i === 0 ? " now" : "") }, [
+      el("h3", {}, [document.createTextNode(monthYear(m0)), el("span", { text: i === 0 ? "This month" : dls.length + " deadline" + (dls.length === 1 ? "" : "s") })]),
+      dls.length || ops.length ? ul : el("p", { class: "none", text: "No estimated deadlines." })
+    ]));
+  }
+}
+
+/* ---------- saved ---------- */
+function renderSaved() {
+  var ids = Object.keys(saved), n = $("#savedN");
+  n.hidden = !ids.length; n.textContent = ids.length;
+  var host = $("#svList"); host.textContent = "";
+  var ver = sortByDeadline(OPPS.filter(function (o) { return saved[o.id]; }));
+  var live = ids.map(function (id) { return saved[id]; }).filter(function (v) { return v && typeof v === "object" && validPost(v); });
+  live.sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+  $("#svEmpty").hidden = !!(ver.length || live.length);
+  ver.forEach(function (o) { host.appendChild(card(o)); });
+  live.forEach(function (p) { host.appendChild(postCard(p)); });
+}
+
+/* ---------- latest: the newest 500 live listings ---------- */
+var latCat = "", latRegion = "", latShow = 36;
+function drawLatPills() {
+  pills($("#latPills"), TYPES, "All types", function () { return latCat; }, function (v) { latCat = v; latShow = 36; renderLatest(); });
+  pills($("#latRegions"), REGIONS, "All regions", function () { return latRegion; }, function (v) { latRegion = v; latShow = 36; renderLatest(); });
+}
+function renderLatest() {
+  var has = LIVE.posts.length;
+  $("#latEmpty").hidden = !!has || LIVE.state === "loading";
+  $("#latPills").hidden = $("#latRegions").hidden = !has;
+  $("#latUpdated").textContent = has ? "Newest " + has + " listings · updated " + fmtTime(LIVE.t) + (LIVE.state === "cache" ? " (saved copy)" : "") : "";
+  var host = $("#latList"); host.textContent = "";
+  var list = LIVE.posts.filter(function (p) { return liveMatch(p, latCat) && liveMatch(p, latRegion); });
+  if (has && !list.length) host.appendChild(el("p", { class: "empty", text: "No recent listings match. Try another type or region." }));
+  list.slice(0, latShow).forEach(function (p) { host.appendChild(postCard(p)); });
+  var left = list.length - latShow, mb = $("#latMore");
+  mb.hidden = left <= 0; mb.textContent = "Show more (" + left + " left)";
+}
+function renderStrip() {
+  var has = LIVE.posts.length;
+  $("#strip").hidden = !has;
+  if (!has) return;
+  var today = LIVE.posts.filter(function (p) { return relDay(p.date) === "today"; }).length;
+  $("#stripMeta").textContent = (today ? today + " new today · " : "No new listings yet today · ") + "Updated " + fmtTime(LIVE.t);
+  var sr = $("#stripRow"); sr.textContent = "";
+  LIVE.posts.slice(0, 10).forEach(function (p) { sr.appendChild(postCard(p)); });
+}
+safe("latest more", function () { $("#latMore").addEventListener("click", function () { latShow += 36; renderLatest(); }); });
+
+/* ---------- routing ---------- */
+var currentView = "map", VIEWS = ["map", "explore", "calendar", "latest", "saved", "about"];
+function go(v, push) {
+  if (VIEWS.indexOf(v) < 0) v = "map";
+  currentView = v;
+  VIEWS.forEach(function (x) { $("#view-" + x).classList.toggle("on", x === v); });
+  document.querySelectorAll(".tab").forEach(function (t) { if (t.getAttribute("data-go") === v) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current"); });
+  if (sheet.classList.contains("on")) safe("close", closeSheet);
+  if (push !== false) { try { history.replaceState(null, "", "#" + v); } catch (e) {} }
+  if (v === "map") requestAnimationFrame(function () { safe("map", function () { measure(); paintMap(); apply(); }); });
+  if (v === "explore" && !exQuery && $("#fshow").value !== "verified" && $("#fcountry").value !== "GLOBAL") safe("explore", runExplore);
+  try { window.scrollTo(0, 0); } catch (e) {}
+}
+$$("[data-go]").forEach(function (b) { b.addEventListener("click", function (e) { e.preventDefault(); safe("go", function () { go(b.getAttribute("data-go")); }); }); });
+
+/* ---------- theme ---------- */
+var root = document.documentElement, meta = document.querySelector('meta[name="theme-color"]');
+function setTheme(dark) { root.classList.toggle("dark", dark); if (meta) meta.setAttribute("content", dark ? "#0A1325" : "#4F46E5"); store("bridge_theme", dark ? "dark" : "light"); }
+safe("theme", function () {
+  var th = store("bridge_theme");
+  setTheme(th ? th === "dark" : !!(window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches));
+});
+$("#themeBtn").addEventListener("click", function () { setTheme(!root.classList.contains("dark")); });
+
+/* ---------- refresh cycle ---------- */
+function refreshAll() {
+  now = new Date();
+  safe("about", function () { $("#aboutCount").textContent = OPPS.length + " verified picks · " + LIVE.posts.length + " live listings loaded · last recalculated " + fmtTime(now); });
+  safe("map", paintMap);
+  safe("explore", renderExplore);
+  safe("calendar", renderCalendar);
+  safe("saved", renderSaved);
+  safe("notes", renderNotes);
+  safe("strip", renderStrip);
+  safe("latest", renderLatest);
+}
+safe("pills", function () { drawExPills(); drawLatPills(); });
+safe("route", function () { var h = ""; try { h = (location.hash || "").slice(1); } catch (e) {} go(h || "map", false); });
+safe("init", function () { measure(); refreshAll(); resetView(); });
+/* the first Explore search runs after the live pass (see loadLive), so a blocked API costs one request */
+if (currentView === "explore") LIVE.exploreRan = true;
+safe("live", function () { loadLive(true); });
+document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") { safe("refresh", refreshAll); safe("live", function () { loadLive(false); }); } });
+setInterval(function () { safe("refresh", refreshAll); safe("live", function () { loadLive(true); }); }, 3600000);
+})();
+</script>
+</body>
+</html>
