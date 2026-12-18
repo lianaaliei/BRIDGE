@@ -58,3 +58,61 @@ Categories, application tips and how the data stays fresh.
 ---
 
 ## 🔄 How data stays fresh
+
+- Statuses and the calendar are recalculated from today's date every time the app opens and every hour
+- The newest **500 listings** from Opportunities For Youth load live on open, when you return to the app and every hour; the map counts them by country
+- Tapping a country loads every listing that mentions it, page by page
+- Descriptions and country facts load live when you open an opportunity
+- The verified picks are built in and the last live copy is kept, so the app still works offline
+
+> ⚠️ Live listings come from a third party, and statuses are estimated from each program's usual yearly cycle. Always check the official site before applying.
+
+---
+
+## ✨ Features
+
+- **Light and dark theme**, following your system by default
+- **Responsive:** side panel on desktop, bottom sheet on phones
+- **Private:** no accounts, no tracking, no cookies. Your list stays in local storage.
+- **Single file:** the whole app, including the world map and verified data, lives in `index.html`
+
+---
+
+## 🚀 Run it locally
+
+No build step and no dependencies. Double-click `index.html`, or serve the folder:
+
+```bash
+python3 -m http.server 8000
+# open http://localhost:8000
+```
+
+---
+
+## 🌐 Deploy for free
+
+The app is fully static, so any static host works.
+
+**GitHub Pages**
+1. Create a public repository and upload `index.html`.
+2. Go to **Settings → Pages**, choose *Deploy from a branch*, branch `main`, folder `/ (root)`.
+3. The site goes live at `https://<username>.github.io/<repo-name>/`.
+
+**Netlify or Cloudflare Pages:** drag and drop the folder, no settings needed.
+
+---
+
+## 🛠 Editing the verified picks
+
+The verified list is a JSON block in `index.html` (`<script type="application/json" id="opp-data">`). Each entry has fields such as `name`, `category`, `country_code`, `level`, `cost`, `covers`, `eligibility`, `open_month`, `deadline_month` and `official_url`.
+
+**Tech stack:** HTML, CSS and vanilla JavaScript · SVG map. No frameworks and no external libraries.
+
+---
+
+## 📚 Data sources
+
+- [Opportunities For Youth](https://opportunitiesforyouth.org): live listings
+- [REST Countries](https://restcountries.com): country facts
+- [Wikipedia](https://www.wikipedia.org): descriptions (CC BY-SA)
+- Verified picks: checked against each program's official site, December 2026
