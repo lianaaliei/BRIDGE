@@ -1695,9 +1695,11 @@ function loadPages(q, n, prog) {
   q.busy = first.then(function () {
     var list = q.retry.splice(0, n);
     while (list.length + count < n && q.next <= q.pages) list.push(q.next++);
-    return Promise.all(list.map(function (pg) {
-      return fetchPage(q, pg).then(function () { if (prog) prog(); }, function (e) { q.retry.push(pg); q.err = e; });
-    }));
+    return list.reduce(function (chain, pg) {
+      return chain.then(function () {
+        return fetchPage(q, pg).then(function () { if (prog) prog(); }, function (e) { q.retry.push(pg); q.err = e; });
+      });
+    }, Promise.resolve());
   }).catch(function (e) { q.err = e; }).then(function () {
     q.busy = null;
     q.done = q.pages != null && q.next > q.pages && !q.retry.length;
