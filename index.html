@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>BRIDGE — World Opportunity Map</title>
+<title>BRIDGE · World Opportunity Map</title>
 <meta name="description" content="BRIDGE finds and organizes free and low-cost educational opportunities for school and university students worldwide." />
 <meta name="theme-color" content="#4F46E5" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -268,7 +268,7 @@ h3{font-size:16px;margin:0 0 4px}
         <button class="ghost" data-go="latest" style="margin-left:auto">See all latest</button>
       </div>
       <div class="strip-row" id="stripRow"></div>
-      <p class="small" style="margin:4px 0 0">Latest listings from Opportunities For Youth. Third-party listings — verify on the official site before applying.</p>
+      <p class="small" style="margin:4px 0 0">Latest listings from Opportunities For Youth. Third-party listings · verify on the official site before applying.</p>
     </section>
   </section>
 
@@ -303,12 +303,12 @@ h3{font-size:16px;margin:0 0 4px}
     </div>
     <section id="exVerBlock" aria-labelledby="exVerTitle">
       <h2 class="x-h" id="exVerTitle">Verified picks <span class="small" id="exVerN"></span></h2>
-      <p class="small" style="margin:-4px 0 12px">Level, age, cost and status filters apply to verified picks. Statuses are estimated from the usual yearly cycle — check the official site.</p>
+      <p class="small" style="margin:-4px 0 12px">Level, age, cost and status filters apply to verified picks. Statuses are estimated from the usual yearly cycle, check the official site.</p>
       <div class="grid" id="exList"></div>
     </section>
     <section id="exLiveBlock" aria-labelledby="exLiveTitle">
       <h2 class="x-h" id="exLiveTitle">Live listings <span class="small" id="exLiveN"></span></h2>
-      <p class="small" style="margin:-4px 0 12px">Live listings from Opportunities For Youth — verify on the official site before applying.</p>
+      <p class="small" style="margin:-4px 0 12px">Live listings from Opportunities For Youth, verify on the official site before applying.</p>
       <div class="grid" id="exLive"></div>
       <div class="prog" id="exProg" aria-live="polite"></div>
     </section>
@@ -326,7 +326,7 @@ h3{font-size:16px;margin:0 0 4px}
     <h1 id="latTitle">Latest</h1>
     <div class="src">
       <b>Latest listings from Opportunities For Youth</b>
-      Third-party listings — verify on the official site before applying.
+      Third-party listings · verify on the official site before applying.
       <div class="small" id="latUpdated" style="margin-top:4px"></div>
     </div>
     <p class="notice" id="latNote" role="status"></p>
@@ -386,7 +386,7 @@ h3{font-size:16px;margin:0 0 4px}
   </section>
 </main>
 
-<footer class="foot"><div class="wrap">BRIDGE · Verified picks checked Dec 2026 · Live listings from Opportunities For Youth — verify on the official site before applying.</div></footer>
+<footer class="foot"><div class="wrap">BRIDGE · Verified picks checked Dec 2026 · Live listings from Opportunities For Youth, verify on the official site before applying.</div></footer>
 
 <div class="scrim" id="scrim"></div>
 <aside class="sheet" id="sheet" role="dialog" aria-modal="false" aria-labelledby="sheetTitle" aria-hidden="true">
@@ -1454,7 +1454,7 @@ var REGIONS = [["2181","Europe"],["2177","Asia"],["2180","America"],["2178","Afr
 var VTYPE = { scholarship: ["2"], competition: ["2216", "599"], olympiad: ["2216"], course: ["1087", "6400"], research: ["1570", "11"], online: ["1087", "6400"], resource: [] };
 var VLEVEL = { Undergraduate: "8", Masters: "9", PhD: "10" };
 function vMatchType(o, t) { return !t || (VTYPE[o.category] || []).indexOf(t) > -1 || VLEVEL[o.level] === t; }
-var NOTE = "Live listings from Opportunities For Youth — verify on the official site before applying.";
+var NOTE = "Live listings from Opportunities For Youth, verify on the official site before applying.";
 
 function el(tag, attrs, kids) {
   var n = document.createElement(tag);
@@ -1538,7 +1538,7 @@ function copyURL(url, b, inp) {
   function fallback() {
     inp.hidden = false; var ok = false;
     try { inp.focus(); inp.select(); inp.setSelectionRange(0, url.length); ok = document.execCommand("copy"); } catch (e) {}
-    say(ok ? "Copied ✓" : "Link selected — copy it");
+    say(ok ? "Copied ✓" : "Link selected · copy it");
   }
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(url).then(function () { say("Copied ✓"); }, fallback); return; }
@@ -1777,7 +1777,7 @@ function renderNotes() {
       n.appendChild(el("span", { text: LIVE.posts.length ? "Updating live listings…" : "Loading live listings…" }));
     } else if (LIVE.state === "cache" || LIVE.state === "fail") {
       n.className = "notice warn";
-      n.textContent = "Live listings unavailable — showing saved data." + (LIVE.state === "fail" ? " Verified picks only." : " Saved " + fmtTime(LIVE.t) + ".");
+      n.textContent = "Live listings unavailable · showing saved data." + (LIVE.state === "fail" ? " Verified picks only." : " Saved " + fmtTime(LIVE.t) + ".");
     } else if (LIVE.state === "ok") {
       n.textContent = "Live · newest " + LIVE.posts.length + " listings · updated " + fmtTime(LIVE.t) + (LIVE.failed ? " · " + LIVE.failed + " of 5 pages didn't load" : "");
     }
@@ -1968,7 +1968,7 @@ function paintMap() {
   var w2 = LIVE.posts.filter(function (p) { return p.ww && liveMatch(p, mapCat); }).length;
   $("#globalTxt").textContent = (LIVE.posts.length ? w2 + " live listings open worldwide or online · " : "") + g2 + " verified picks open to students anywhere";
   $("#mapSub").textContent = nLive
-    ? "Live listings for " + nLive + " countries — tap any country to load all of its listings."
+    ? "Live listings for " + nLive + " countries, tap any country to load all of its listings."
     : OPPS.length + " verified free and low-cost opportunities. Live listings appear here when they load.";
   showTip(hoverCC || selected);
   placeLabels();
@@ -2103,7 +2103,7 @@ function card(o) {
     el("div", { class: "where", text: flag(o.country_code) + " " + placeName(o) + (o.city ? " · " + o.city : "") }),
     el("div", { class: "chips" }, [el("span", { class: "badge-v", text: "Verified" }), el("span", { class: "chip cat", text: CATNAME[o.category] || o.category }), el("span", { class: "chip cost", text: costLabel(o) })]),
     statusEl(o),
-    el("div", { class: "est", text: "Estimated from the usual yearly cycle — check the official site" }),
+    el("div", { class: "est", text: "Estimated from the usual yearly cycle, check the official site" }),
     dl,
     el("div", { class: "actions" }, [officialBtn(o), el("button", { class: "ghost x-det", type: "button", text: "Details", onclick: function () { openDetail(o); } })].concat(copyTools(o.official_url)))
   ]);
@@ -2169,7 +2169,7 @@ function openCountry(cc) {
     list.textContent = "";
     if (!posts.length && q.err) {
       posts = LIVE.posts.filter(function (p) { return p.cc.indexOf(cc) > -1 && liveMatch(p, cat); });
-      list.appendChild(el("p", { class: "notice warn", text: "Live listings unavailable — showing saved data." }));
+      list.appendChild(el("p", { class: "notice warn", text: "Live listings unavailable · showing saved data." }));
       sum.textContent = posts.length + " saved listing" + (posts.length === 1 ? "" : "s") + " mention " + nameFor(cc) + catTxt + vtxt;
     } else {
       if (q.total != null) safe("total", function () { noteTotal(cc, cat, q.total); });
@@ -2191,7 +2191,7 @@ function openGlobal() {
   sheetBody.appendChild(el("p", { class: "small", style: "margin:0", text: (LIVE.posts.length ? live.length + " of the newest " + LIVE.posts.length + " live listings are open worldwide, online or name no single country · " : "") + gl.length + " verified picks open to students anywhere." }));
   if (gl.length) { sheetBody.appendChild(el("div", { class: "sec", text: "Verified picks" })); gl.forEach(function (o) { sheetBody.appendChild(row(o)); }); }
   sheetBody.appendChild(el("div", { class: "sec", text: "Live listings" }));
-  if (LIVE.state === "cache" || LIVE.state === "fail") sheetBody.appendChild(el("p", { class: "notice warn", text: "Live listings unavailable — showing saved data." }));
+  if (LIVE.state === "cache" || LIVE.state === "fail") sheetBody.appendChild(el("p", { class: "notice warn", text: "Live listings unavailable · showing saved data." }));
   sheetBody.appendChild(el("p", { class: "small", style: "margin:0", text: NOTE }));
   var list = el("div", { class: "x-list" }); sheetBody.appendChild(list);
   live.forEach(function (p) { list.appendChild(postCard(p)); });
@@ -2314,7 +2314,7 @@ function drawExLive() {
     fb = true;
     var cc = $("#fcountry").value, ql = $("#fq").value.trim().toLowerCase(), region = $("#fregion").value;
     posts = LIVE.posts.filter(function (p) { return (!cc || p.cc.indexOf(cc) > -1) && liveMatch(p, exCat) && liveMatch(p, region) && (!ql || (p.title + " " + p.ex).toLowerCase().indexOf(ql) > -1); });
-    host.appendChild(el("p", { class: "notice warn", style: "grid-column:1/-1", text: "Live listings unavailable — showing saved data." }));
+    host.appendChild(el("p", { class: "notice warn", style: "grid-column:1/-1", text: "Live listings unavailable · showing saved data." }));
   }
   posts.forEach(function (p) { host.appendChild(postCard(p)); });
   if (!posts.length && (q.done || fb)) host.appendChild(el("p", { class: "empty", style: "grid-column:1/-1", text: "No live listings match. Try fewer words or another filter." }));
@@ -2328,7 +2328,7 @@ function renderCalendar() {
   var host = $("#cal"); host.textContent = "";
   var start = new Date(now.getFullYear(), now.getMonth(), 1);
   var end = new Date(start.getFullYear(), start.getMonth() + 12, 1);
-  $("#calSub").textContent = "Estimated deadlines from " + monthYear(start) + " to " + monthYear(new Date(end - 1)) + ", recalculated from today's date. Dashed items open that month. Estimated from the usual yearly cycle — check the official site.";
+  $("#calSub").textContent = "Estimated deadlines from " + monthYear(start) + " to " + monthYear(new Date(end - 1)) + ", recalculated from today's date. Dashed items open that month. Estimated from the usual yearly cycle, check the official site.";
   for (var i = 0; i < 12; i++) {
     var m0 = new Date(start.getFullYear(), start.getMonth() + i, 1), m1 = new Date(m0.getFullYear(), m0.getMonth() + 1, 1);
     var dls = [], ops = [];
