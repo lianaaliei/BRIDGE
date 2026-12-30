@@ -1,4 +1,4 @@
-# 🌉 BRIDGE
+# BRIDGE
 
 **World Opportunity Map: free and low-cost scholarships, competitions, olympiads, courses and research programs for students everywhere.**
 
@@ -8,15 +8,15 @@ BRIDGE finds and organizes educational opportunities for school and university s
 
 ---
 
-## 📱 Screens
+## Screens
 
-### 🗺 Map
+### Map
 - Interactive world map shaded by the number of live listings per country
 - Zoom, pan and pinch; tap any country to load all of its listings and country facts
 - A **Worldwide & Online** entry for programs open to students anywhere
 - **New today** strip with the latest listings
 
-### 🔎 Explore
+### Explore
 Search every listing as you type, with filters for:
 - Type and region, or a single country
 - Level: high school, undergraduate, masters, PhD or any level
@@ -27,21 +27,21 @@ Search every listing as you type, with filters for:
 
 Sort by newest, oldest, title or best match. Verified picks show first.
 
-### 📅 Calendar
+### Calendar
 Estimated deadlines for the next 12 months, recalculated from today's date, including when each program opens.
 
-### 🆕 Latest
+### Latest
 The newest live listings, with "show more".
 
-### ⭐ My list
+### My list
 Star any opportunity in Explore or on the map to keep it here. Saved on this device.
 
-### ℹ️ About
+### ℹ About
 Categories, application tips and how the data stays fresh.
 
 ---
 
-## 🗂 Categories
+## Categories
 
 | Category | What it covers |
 |---|---|
@@ -57,7 +57,7 @@ Categories, application tips and how the data stays fresh.
 
 ---
 
-## 🔄 How data stays fresh
+## How data stays fresh
 
 - Statuses and the calendar are recalculated from today's date every time the app opens and every hour
 - The newest **500 listings** from Opportunities For Youth load live on open, when you return to the app and every hour; the map counts them by country
@@ -69,7 +69,7 @@ Categories, application tips and how the data stays fresh.
 
 ---
 
-## ✨ Features
+## Features
 
 - **Light and dark theme**, following your system by default
 - **Responsive:** side panel on desktop, bottom sheet on phones
@@ -78,7 +78,7 @@ Categories, application tips and how the data stays fresh.
 
 ---
 
-## 🚀 Run it locally
+## Run it locally
 
 No build step and no dependencies. Double-click `index.html`, or serve the folder:
 
@@ -89,7 +89,7 @@ python3 -m http.server 8000
 
 ---
 
-## 🌐 Deploy for free
+## Deploy for free
 
 The app is fully static, so any static host works.
 
@@ -102,7 +102,7 @@ The app is fully static, so any static host works.
 
 ---
 
-## 🛠 Editing the verified picks
+## Editing the verified picks
 
 The verified list is a JSON block in `index.html` (`<script type="application/json" id="opp-data">`). Each entry has fields such as `name`, `category`, `country_code`, `level`, `cost`, `covers`, `eligibility`, `open_month`, `deadline_month` and `official_url`.
 
@@ -110,7 +110,7 @@ The verified list is a JSON block in `index.html` (`<script type="application/js
 
 ---
 
-## 📚 Data sources
+## Data sources
 
 - [Opportunities For Youth](https://opportunitiesforyouth.org): live listings
 - [REST Countries](https://restcountries.com): country facts
